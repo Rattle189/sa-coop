@@ -354,19 +354,12 @@ void __cdecl HookInitialiseWhenRestarting() {
 }
 
 // /framelimit: the game's own limiter. RsGlobal.frameLimit (+0xC) is the frames a second its Idle waits for while the menu's
-// "Frame Limiter" is on (FrontEndMenuManager +0x4C, 0xBA6794); the menu itself only turns it on and off. Kept every frame
-// while set: the number is not in the game's settings file, and a limiter of a plugin or of a loader is not this one.
+// "Frame Limiter" is on (FrontEndMenuManager +0x4C, 0xBA6794); the game's own menu only turns it on and off. Written once:
+// a menu entry of a plugin (the widescreen fix's "Frame Limit: n") changes the same number, and while the command wrote it
+// again every frame that entry stood at the command's number and nothing but a restart brought the old one back.
 constexpr uintptr_t kFrameLimit = game::addr::RsGlobal + 0xC, kFrameLimiterOn = game::addr::MenuManager + 0x4C,
                     kQuit = game::addr::RsGlobal + 0x10;
 constexpr int kMinFrameLimit = 15, kMaxFrameLimit = 240;
-int g_frameLimit = 0;  // 0: as the game has it
-
-void KeepFrameLimit() {
-    if (g_frameLimit <= 0) return;
-    game::Ref<int32_t>(kFrameLimit) = g_frameLimit;
-    game::Ref<uint8_t>(kFrameLimiterOn) = 1;
-}
-
 void FrameLimitCommand(const std::vector<std::string>& args) {
     char* end = nullptr;
     long n = args.size() == 1 ? strtol(args[0].c_str(), &end, 10) : -1;
@@ -376,14 +369,14 @@ void FrameLimitCommand(const std::vector<std::string>& args) {
                                       kMinFrameLimit, kMaxFrameLimit));
         return;
     }
-    g_frameLimit = (int)n;
     if (n == 0) {
         game::Ref<uint8_t>(kFrameLimiterOn) = 0;
         ui::TheChat().AddSystem(TR("Ограничитель кадров выключен.", "The frame limiter is off."));
         return;
     }
-    KeepFrameLimit();
-    ui::TheChat().AddSystem(Format(TR("Ограничение кадров: %d.", "Frame limit: %d."), g_frameLimit));
+    game::Ref<int32_t>(kFrameLimit) = (int32_t)n;
+    game::Ref<uint8_t>(kFrameLimiterOn) = 1;
+    ui::TheChat().AddSystem(Format(TR("Ограничение кадров: %d.", "Frame limit: %d."), (int)n));
 }
 
 void HandleChatSubmit(const std::string& text) {
@@ -442,7 +435,6 @@ void HandleChatSubmit(const std::string& text) {
 void CommonFrame() {
     Heartbeat();
     if (g_lastCommonFrame == g_frameNo) return;
-    KeepFrameLimit();
     g_lastCommonFrame = g_frameNo;
 
     if (!ui::In().Installed()) {
