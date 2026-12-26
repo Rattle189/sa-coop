@@ -1,5 +1,8 @@
 // uk: the interface's texts by the English one (common/lib/i18n)
 {"There is no animation with number %s.", "Анімації з номером %s немає."},
+{"Usage: /framelimit <a number from %d to %d>, 0 turns the limiter off.", "Команда: /framelimit <число від %d до %d>, 0 вимикає обмежувач."},
+{"The frame limiter is off.", "Обмежувач кадрів вимкнено."},
+{"Frame limit: %d.", "Обмеження кадрів: %d."},
 {"You are not connected to a server.", "Ви не підключені до сервера."},
 {"You are not connected. Press F9 to open the SA:COOP window.", "Ви не підключені. Натисніть F9, щоб відкрити вікно SA:COOP."},
 {"SA:COOP is in the modloader folder. It cannot run from there: modloader takes the mod's files for the game's own, and the game crashes while loading.\n\nMove coop.asi and the coop folder to the game folder, next to gta_sa.exe.\n\nThe game will now close.", "SA:COOP лежить у папці modloader. Звідти він не працює: modloader сприймає файли мода як файли гри, і вона вилітає під час завантаження.\n\nПеренесіть coop.asi і папку coop до папки гри, поруч із gta_sa.exe.\n\nГра зараз закриється."},

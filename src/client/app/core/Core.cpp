@@ -353,6 +353,39 @@ void __cdecl HookInitialiseWhenRestarting() {
     --g_initDepth;
 }
 
+// /framelimit: the game's own limiter. RsGlobal.frameLimit (+0xC) is the frames a second its Idle waits for while the menu's
+// "Frame Limiter" is on (FrontEndMenuManager +0x4C, 0xBA6794); the menu itself only turns it on and off. Kept every frame
+// while set: the number is not in the game's settings file, and a limiter of a plugin or of a loader is not this one.
+constexpr uintptr_t kFrameLimit = game::addr::RsGlobal + 0xC, kFrameLimiterOn = game::addr::MenuManager + 0x4C,
+                    kQuit = game::addr::RsGlobal + 0x10;
+constexpr int kMinFrameLimit = 15, kMaxFrameLimit = 240;
+int g_frameLimit = 0;  // 0: as the game has it
+
+void KeepFrameLimit() {
+    if (g_frameLimit <= 0) return;
+    game::Ref<int32_t>(kFrameLimit) = g_frameLimit;
+    game::Ref<uint8_t>(kFrameLimiterOn) = 1;
+}
+
+void FrameLimitCommand(const std::vector<std::string>& args) {
+    char* end = nullptr;
+    long n = args.size() == 1 ? strtol(args[0].c_str(), &end, 10) : -1;
+    if (args.size() != 1 || end == args[0].c_str() || *end || (n != 0 && (n < kMinFrameLimit || n > kMaxFrameLimit))) {
+        ui::TheChat().AddError(Format(TR("Команда: /framelimit <число от %d до %d>, 0 выключает ограничитель.",
+                                         "Usage: /framelimit <a number from %d to %d>, 0 turns the limiter off."),
+                                      kMinFrameLimit, kMaxFrameLimit));
+        return;
+    }
+    g_frameLimit = (int)n;
+    if (n == 0) {
+        game::Ref<uint8_t>(kFrameLimiterOn) = 0;
+        ui::TheChat().AddSystem(TR("Ограничитель кадров выключен.", "The frame limiter is off."));
+        return;
+    }
+    KeepFrameLimit();
+    ui::TheChat().AddSystem(Format(TR("Ограничение кадров: %d.", "Frame limit: %d."), g_frameLimit));
+}
+
 void HandleChatSubmit(const std::string& text) {
     if (!text.empty() && text[0] == '/') {
         auto parts = Split(text.substr(1), ' ');
@@ -362,6 +395,17 @@ void HandleChatSubmit(const std::string& text) {
         std::string cmd = parts.empty() ? "" : ToLower(parts[0]);
         if (cmd == "disconnect" || cmd == "quitcoop") {
             flow::Leave();
+            return;
+        }
+        // SA-MP's: the game closes as from its menu (RsGlobal.quit ends WinMain's loop). Our session ends as a leave on the
+        // way out, and the host's server stops (LeaveOnExit).
+        if (cmd == "q" || cmd == "quit") {
+            LOGI("/%s: closing the game", cmd.c_str());
+            game::Ref<uint8_t>(kQuit) = 1;
+            return;
+        }
+        if (cmd == "framelimit") {
+            FrameLimitCommand(args);
             return;
         }
         if (cmd == "coop" || cmd == "menu") {
@@ -398,6 +442,7 @@ void HandleChatSubmit(const std::string& text) {
 void CommonFrame() {
     Heartbeat();
     if (g_lastCommonFrame == g_frameNo) return;
+    KeepFrameLimit();
     g_lastCommonFrame = g_frameNo;
 
     if (!ui::In().Installed()) {
