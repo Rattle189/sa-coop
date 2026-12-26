@@ -1,5 +1,8 @@
 // tr: the interface's texts by the English one (common/lib/i18n)
 {"There is no animation with number %s.", "%s numaralı bir animasyon yok."},
+{"Usage: /framelimit <a number from %d to %d>, 0 turns the limiter off.", "Komut: /framelimit <%d ile %d arasında bir sayı>, 0 sınırlayıcıyı kapatır."},
+{"The frame limiter is off.", "Kare sınırlayıcı kapalı."},
+{"Frame limit: %d.", "Kare sınırı: %d."},
 {"You are not connected to a server.", "Bir sunucuya bağlı değilsin."},
 {"You are not connected. Press F9 to open the SA:COOP window.", "Bağlı değilsin. SA:COOP penceresini açmak için F9'a bas."},
 {"SA:COOP is in the modloader folder. It cannot run from there: modloader takes the mod's files for the game's own, and the game crashes while loading.\n\nMove coop.asi and the coop folder to the game folder, next to gta_sa.exe.\n\nThe game will now close.", "SA:COOP modloader klasöründe duruyor. Oradan çalışmaz: modloader modun dosyalarını oyunun dosyaları sanır ve oyun yüklenirken çöker.\n\ncoop.asi dosyasını ve coop klasörünü oyun klasörüne, gta_sa.exe'nin yanına taşı.\n\nOyun şimdi kapanacak."},

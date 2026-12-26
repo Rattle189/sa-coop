@@ -1,5 +1,8 @@
 // zh: the interface's texts by the English one (common/lib/i18n)
 {"There is no animation with number %s.", "没有编号为 %s 的动作。"},
+{"Usage: /framelimit <a number from %d to %d>, 0 turns the limiter off.", "用法：/framelimit <%d 到 %d 之间的数字>，0 关闭限制器。"},
+{"The frame limiter is off.", "帧数限制器已关闭。"},
+{"Frame limit: %d.", "帧数限制：%d。"},
 {"You are not connected to a server.", "你还没有连接到服务器。"},
 {"You are not connected. Press F9 to open the SA:COOP window.", "你还没有联机。按 F9 打开 SA:COOP 窗口。"},
 {"SA:COOP is in the modloader folder. It cannot run from there: modloader takes the mod's files for the game's own, and the game crashes while loading.\n\nMove coop.asi and the coop folder to the game folder, next to gta_sa.exe.\n\nThe game will now close.", "SA:COOP 放在了 modloader 文件夹里，在那里无法运行：modloader 会把模组的文件当成游戏文件，游戏在加载时会崩溃。\n\n请把 coop.asi 和 coop 文件夹移到游戏文件夹，放在 gta_sa.exe 旁边。\n\n游戏现在将关闭。"},
