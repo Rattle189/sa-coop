@@ -25,9 +25,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TC = ROOT / "toolchain" / "llvm-mingw" / "bin"
 BUILD = ROOT / "build"
+EXE = ".exe" if os.name == "nt" else ""  # llvm-mingw has Linux and macOS releases too: unpack one into toolchain/llvm-mingw
 
-CC = TC / "i686-w64-mingw32-clang.exe"
-CXX = TC / "i686-w64-mingw32-clang++.exe"
+CC = TC / f"i686-w64-mingw32-clang{EXE}"
+CXX = TC / f"i686-w64-mingw32-clang++{EXE}"
 # The exes' imports come from System32 alone (DependentLoadFlags = LOAD_LIBRARY_SEARCH_SYSTEM32, Windows 10 1607 and newer):
 # a version.dll put beside SA-COOP.exe in Downloads loaded into it (the security check of 09.12.2026). Not for coop.asi:
 # mods put their own DLLs in the game's folder on purpose.
@@ -36,7 +37,7 @@ DLLS_FROM_SYSTEM32 = "-Wl,--dependent-load-flag=0x800"
 STEAMWORKS_NOTE = ("coop\\steam_api.dll is the Steam Client API of Valve Corporation (Steamworks SDK), as Valve ships and\n"
                    "signs it. It is not part of SA:COOP and not under its license. SA:COOP loads it to invite and join\n"
                    "friends through Steam (as Valve's test application Spacewar, AppID 480).\n")
-WINDRES = TC / "i686-w64-mingw32-windres.exe"
+WINDRES = TC / f"i686-w64-mingw32-windres{EXE}"
 
 COMMON_DEFS = ["-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-D_WIN32_WINNT=0x0601", "-D_CRT_SECURE_NO_WARNINGS"]
 WARN = ["-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-missing-field-initializers",

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "common/api/lobby/Lobby.h"
+#include "common/api/protocol/Protocol.h"
 #include "common/lib/util/Util.h"
 #include "entities/coop-config/CoopConfig.h"
 #include "entities/game/Game.h"
@@ -33,7 +34,7 @@ public:
     void Frame(ui::Ui& ui) override {
         widgets::Screen(ui, TR(L"Создать игру", L"Host a game"), Pic::Back2, TR(L"Стрелки влево и вправо - изменить", L"Left and right arrows - change"));
         int slot = coopcfg::GetInt("connect", "load_slot", 0);
-        int players = std::clamp(coopcfg::GetInt("connect", "max_players", 2), 2, 4);
+        int players = std::clamp(coopcfg::GetInt("connect", "max_players", 2), 2, proto::kMaxPlayers);
         bool listed = coopcfg::GetBool("lobby", "public", false);
         std::string language = coopcfg::Get("lobby", "language");
         if (!lobby::KnownLanguage(language)) language = i18n::Code(i18n::Current());
@@ -60,7 +61,7 @@ public:
 
         if (int c = ui.Row(labels[0], values[0], x, top, w); c == 2) ui.Go(ui::PageId::Saves);
         else if (c) coopcfg::SetInt("connect", "load_slot", NextSlot(slot, c));
-        if (int c = ui.Row(labels[1], values[1], x, top + h, w)) coopcfg::SetInt("connect", "max_players", (players - 2 + (c == -1 ? 2 : 1)) % 3 + 2);
+        if (int c = ui.Row(labels[1], values[1], x, top + h, w)) coopcfg::SetInt("connect", "max_players", (players - 2 + (c == -1 ? proto::kMaxPlayers - 2 : 1)) % (proto::kMaxPlayers - 1) + 2);
         ui.RowField(labels[2], m_password, x, top + 2 * h, w, 32, TR(L"Нет", L"None"));
         if (m_password != m_written) {
             coopcfg::Set("connect", "password", WideToUtf8(m_password));

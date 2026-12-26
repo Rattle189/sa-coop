@@ -13,7 +13,10 @@
 
 namespace coop::proto {
 
-constexpr int kMaxPlayers = 4;  // the host chooses 2 to 4 creating the game (the copies take turns in CWorld::Players[1])
+// The host chooses 2 to 8 creating the game (the copies take turns in CWorld::Players[1]). 15 is the most the network ids
+// allow without a change: an entity's id keeps its owner's number plus one in its top four bits (Vehicles.cpp, Peds.cpp).
+constexpr int kMaxPlayers = 8;
+static_assert(kMaxPlayers <= 15, "network ids keep the owner in four bits");
 constexpr uint8_t kServerId = 255;
 constexpr size_t kMaxChatLen = 160;
 constexpr size_t kWorldChunk = 16 * 1024;

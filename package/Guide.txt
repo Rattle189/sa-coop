@@ -65,7 +65,7 @@ Good to know:
 2. HOST A GAME
 --------------
   1) Press F9 and open the "Host a game" tab.
-  2) Choose a save and the number of players: 2, 3 or 4. If you are already playing, your
+  2) Choose a save and the number of players: 2 to 8. If you are already playing, your
      friends join your current game.
   3) Press "Start the server". If Windows asks whether to allow changes to this computer,
      press "Yes". The mod adds its server to the firewall. Without that your friend will
