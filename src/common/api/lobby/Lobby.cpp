@@ -1,7 +1,7 @@
 #include "common/api/lobby/Lobby.h"
 
-#ifdef _WIN32
-#include <windows.h>  // DeleteFileW: the phone's is in Util.h
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+#include <windows.h>  // DeleteFileW: the phone's is in Util.h; Linux has it in platform/linux
 #endif
 
 #include <algorithm>

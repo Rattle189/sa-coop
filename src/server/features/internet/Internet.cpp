@@ -6,6 +6,7 @@
 #include <random>
 
 #include "common/api/nat-traversal/PacketShapes.h"
+#include "common/api/net/Net.h"
 #include "common/api/nat-traversal/TracePath.h"
 #include "common/lib/log/Log.h"
 #include "common/lib/util/Util.h"
@@ -101,14 +102,14 @@ int ENET_CALLBACK Internet::Intercept(ENetHost* host, ENetEvent*) {
             memcpy(ack, nat::kAckMagic, ackMagic);
             memcpy(ack + ackMagic, nonce, crypto::kNonceLen);
             crypto::Proof(keys.probe, 'A', nonce, ack + ackMagic + crypto::kNonceLen);
-            ENetBuffer buf{sizeof(ack), ack};
+            ENetBuffer buf = net::Buffer(ack, sizeof(ack));
             enet_socket_send(host->socket, &host->receivedAddress, &buf, 1);
         }
         return 1;
     }
     if (len == sizeof(nat::kDiscoverMagic) - 1 && !memcmp(data, nat::kDiscoverMagic, len)) {
         std::string reply = nat::kHereMagic + std::to_string(self->m_port);
-        ENetBuffer buf{reply.size(), (void*)reply.data()};
+        ENetBuffer buf = net::Buffer((void*)reply.data(), reply.size());
         enet_socket_send(host->socket, &host->receivedAddress, &buf, 1);
         return 1;
     }
@@ -142,7 +143,7 @@ void Internet::Worker() {
             nat::BuildStunRequest(req, m_txid);
             m_stunWaiting = true;
         }
-        ENetBuffer buf{sizeof(req), req};
+        ENetBuffer buf = net::Buffer(req, sizeof(req));
         enet_socket_send(m_host->socket, &addr, &buf, 1);
     };
     // asks the next STUN server of the list (`next`): what it saw, invalid when it did not answer in 2 s
@@ -378,7 +379,7 @@ void Internet::Service() {
     uint64_t now = NowMs();
     for (auto it = m_punches.begin(); it != m_punches.end();) {
         if (now >= it->nextMs) {
-            ENetBuffer buf{sizeof(nat::kPunchMagic) - 1, (void*)nat::kPunchMagic};
+            ENetBuffer buf = net::Buffer((void*)nat::kPunchMagic, sizeof(nat::kPunchMagic) - 1);
             enet_socket_send(m_host->socket, &it->addr, &buf, 1);
             it->nextMs = now + 200;
             if (--it->left <= 0) {
@@ -398,7 +399,7 @@ void Internet::Service() {
             it->nextMs = now + 200;
             uint8_t pkt[nat::kShapeMax];
             for (int s = 0; s < nat::SHAPE_COUNT; ++s) {
-                ENetBuffer buf{nat::MakeShape(s, m_shapeTag.load(), it->seq, {it->addr.host, it->addr.port}, pkt), pkt};
+                ENetBuffer buf = net::Buffer(pkt, nat::MakeShape(s, m_shapeTag.load(), it->seq, {it->addr.host, it->addr.port}, pkt));
                 enet_socket_send(m_host->socket, &it->addr, &buf, 1);
             }
             ++it->seq;

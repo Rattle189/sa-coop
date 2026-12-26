@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "common/api/nat-traversal/PacketShapes.h"
+#include "common/api/net/Net.h"
 #include "common/lib/log/Log.h"
 #include "common/lib/util/Util.h"
 
@@ -124,7 +125,7 @@ void Probe(ENetHost* client, const ENetAddress& to) {
     memcpy(p + m + 4, g.salt, sizeof(g.salt));
     crypto::Proof(g.keys.probe, 'P', p + m, p + m + crypto::kNonceLen);
     g.sentAt[nonce & 255] = NowMs();
-    ENetBuffer b{sizeof(p), p};
+    ENetBuffer b = net::Buffer(p, sizeof(p));
     enet_socket_send(client->socket, &to, &b, 1);
 }
 
@@ -160,7 +161,7 @@ Way FindWay(ENetHost* client, const Endpoint& code, const crypto::CodeKeys& keys
         stun.port = (enet_uint16)atoi(s.c_str() + colon + 1);
         uint8_t req[20];
         BuildStunRequest(req, g.stunTx[g.stunSent]);
-        ENetBuffer buf{sizeof(req), req};
+        ENetBuffer buf = net::Buffer(req, sizeof(req));
         enet_socket_send(client->socket, &stun, &buf, 1);
         ++g.stunSent;
     }
@@ -230,7 +231,7 @@ Way FindWay(ENetHost* client, const Endpoint& code, const crypto::CodeKeys& keys
             // the host in our own network, where the router does not loop back to its outer address: a broadcast. A 0.3.5
             // server answers only its discovery message.
             if (sameNetwork || !stunKnown) {
-                ENetBuffer disc{sizeof(kDiscoverMagic) - 1, (void*)kDiscoverMagic};
+                ENetBuffer disc = net::Buffer((void*)kDiscoverMagic, sizeof(kDiscoverMagic) - 1);
                 for (enet_uint16 port : {(enet_uint16)7788, (enet_uint16)code.port}) {
                     ENetAddress all{ENET_HOST_BROADCAST, port}, subnet{own | htonl(0xFF), port};
                     Probe(client, all);

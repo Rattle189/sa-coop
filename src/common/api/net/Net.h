@@ -9,6 +9,15 @@
 
 namespace coop::net {
 
+// ENet's buffer for a send. Its two fields stand in another order on Windows (a WSABUF) than elsewhere (an iovec), so it
+// is never written as {length, data}.
+inline ENetBuffer Buffer(const void* data, size_t length) {
+    ENetBuffer b;
+    b.data = (void*)data;
+    b.dataLength = length;
+    return b;
+}
+
 // Reference-counted enet_initialize/enet_deinitialize.
 bool Init();
 void Shutdown();

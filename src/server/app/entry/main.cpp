@@ -5,14 +5,21 @@
 //                   [--friendly-fire 0|1] [--partner-teleport 0|1] [--shared-life 0|1] [--partner-cheats 0|1]
 //                   [--config server.ini]
 //                   [--data <dir>]
+// A Linux build of the same server: tools/build-linux-server.sh (platform/linux stands in for <windows.h>). It is
+// started the same way; its data goes beside it or, when that folder is closed to it, to ~/.local/share/sa-coop.
 #include <windows.h>
+#ifdef _WIN32
 #include <mmsystem.h>
+#else
+#include <csignal>
+#endif
 
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "app/server/Server.h"
 #include "features/internet/BuiltInRelay.h"
@@ -25,6 +32,7 @@ using namespace coop;
 
 static server::Server g_server;
 
+#ifdef _WIN32
 static BOOL WINAPI CtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_CLOSE_EVENT || type == CTRL_BREAK_EVENT) {
         g_server.Stop();
@@ -33,6 +41,7 @@ static BOOL WINAPI CtrlHandler(DWORD type) {
     }
     return FALSE;
 }
+#endif
 
 static void WriteDefaultConfig(const std::wstring& path) {
     const char* text =
@@ -79,6 +88,14 @@ static bool Writable(const std::wstring& dir) {
 // it wrote nothing, and the partners lost their progress every session. Then its data goes to the user's own folder,
 // and what 0.2.x wrote to the VirtualStore (UAC's redirection of those writes) comes along once.
 static std::wstring UserDataDir(const std::wstring& wanted) {
+#ifndef _WIN32
+    const char* xdg = getenv("XDG_DATA_HOME");
+    const char* home = getenv("HOME");
+    std::string base = xdg && *xdg ? std::string(xdg) : home && *home ? std::string(home) + "/.local/share" : std::string();
+    if (base.empty()) return L"";
+    std::wstring dir = Utf8ToWide(base) + L"/sa-coop/server-data/";
+    return Writable(dir) ? dir : L"";
+#else
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
     if (!n || n >= MAX_PATH) return L"";
@@ -92,8 +109,10 @@ static std::wstring UserDataDir(const std::wstring& wanted) {
         }
     }
     return Writable(dir) ? dir : L"";
+#endif
 }
 
+#ifdef _WIN32
 // The game's voice chat asks first whether Windows' audio drivers survive being loaded (issue #80): on some machines the
 // first WinMM call crashes in them, and in the game it took the game down. Here the crash is only the answer.
 static LONG WINAPI ProbeCrashed(EXCEPTION_POINTERS* e) {
@@ -116,12 +135,18 @@ static int ProbeAudio() {
     if (waveOutOpen(&out, WAVE_MAPPER, &f, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR) waveOutClose(out);
     return 0;
 }
+#endif
 
 int wmain(int argc, wchar_t** argv) {
+#ifdef _WIN32
     if (argc == 2 && !wcscmp(argv[1], L"--probe-audio")) return ProbeAudio();
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
     SetConsoleTitleW(L"SA:COOP server");
+#else
+    // the game's question about Windows' audio drivers (ProbeAudio): none here to crash in
+    if (argc == 2 && !wcscmp(argv[1], L"--probe-audio")) return 0;
+#endif
 
     std::wstring dir = ModuleDir();
     std::wstring configPath = dir + L"server.ini";
@@ -184,6 +209,7 @@ int wmain(int argc, wchar_t** argv) {
         getchar();
         return 1;
     }
+#ifdef _WIN32
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
     // The game that started this server asks it to stop by this event (its StopServerProcess): killed outright, the
     // server never took its port forward off the router.
@@ -194,9 +220,30 @@ int wmain(int argc, wchar_t** argv) {
             WaitForSingleObject(stop, INFINITE);
             g_server.Stop();
         }).detach();
+#else
+    // Ctrl+C, a terminal closed, kill: the same clean stop (the port forward comes off the router). A handler may only
+    // set a flag, so a thread waits for the signals instead.
+    sigset_t stops;
+    sigemptyset(&stops);
+    for (int sig : {SIGINT, SIGTERM, SIGHUP}) sigaddset(&stops, sig);
+    pthread_sigmask(SIG_BLOCK, &stops, nullptr);
+    std::thread([stops] {
+        int sig = 0;
+        sigwait(&stops, &sig);
+        g_server.Stop();
+    }).detach();
+    signal(SIGPIPE, SIG_IGN);  // a friend's TCP connection that closed under a send
+#endif
     LOGI("Команды консоли: players, kick <ник или номер> [причина], say <текст>, quit");
 
     std::thread input([] {
+#ifndef _WIN32
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
+            if (!line.empty()) g_server.QueueConsoleCommand(line);
+        }
+#else
         HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
         wchar_t buf[512];
         DWORD read = 0;
@@ -205,9 +252,21 @@ int wmain(int argc, wchar_t** argv) {
             while (!line.empty() && (line.back() == L'\n' || line.back() == L'\r')) line.pop_back();
             if (!line.empty()) g_server.QueueConsoleCommand(WideToUtf8(line));
         }
+#endif
     });
     input.detach();
 
     g_server.Run();
     return 0;
 }
+
+#ifndef _WIN32
+int main(int argc, char** argv) {
+    std::vector<std::wstring> wide;
+    for (int i = 0; i < argc; ++i) wide.push_back(Utf8ToWide(argv[i]));
+    std::vector<wchar_t*> args;
+    for (auto& w : wide) args.push_back(w.data());
+    args.push_back(nullptr);
+    return wmain(argc, args.data());
+}
+#endif

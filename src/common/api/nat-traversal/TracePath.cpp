@@ -3,8 +3,13 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#ifdef _WIN32
 #include <iphlpapi.h>
 #include <icmpapi.h>
+#else
+#include <ifaddrs.h>
+#include <net/if.h>
+#endif
 
 #include <vector>
 
@@ -13,6 +18,36 @@
 
 namespace coop::nat {
 
+#ifndef _WIN32
+// The Linux build. Echo requests with a short life need a raw socket or the kernel's ping sockets, which most systems
+// keep from an ordinary program: the log says so in place of the routers.
+std::string TracePath(uint32_t ipNet, const std::atomic<bool>& quit) { return "(no route trace in the Linux build: use traceroute)"; }
+
+// the interface whose own address the system picks for a datagram to that address
+std::string WayOut(uint32_t ipNet) {
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s < 0) return "unknown";
+    sockaddr_in to{}, own{};
+    to.sin_family = AF_INET;
+    to.sin_addr.s_addr = ipNet;
+    to.sin_port = htons(9);
+    socklen_t len = sizeof(own);
+    bool ok = ::connect(s, (sockaddr*)&to, sizeof(to)) == 0 && ::getsockname(s, (sockaddr*)&own, &len) == 0;
+    ::close(s);
+    if (!ok) return "unknown";
+    std::string name = "unknown";
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) == 0) {
+        for (ifaddrs* a = list; a; a = a->ifa_next)
+            if (a->ifa_addr && a->ifa_addr->sa_family == AF_INET && ((sockaddr_in*)a->ifa_addr)->sin_addr.s_addr == own.sin_addr.s_addr) {
+                name = Format("%s%s", a->ifa_name, (a->ifa_flags & IFF_POINTOPOINT) ? " (point to point)" : "");
+                break;
+            }
+        freeifaddrs(list);
+    }
+    return name;
+}
+#else
 std::string TracePath(uint32_t ipNet, const std::atomic<bool>& quit) {
     HANDLE icmp = IcmpCreateFile();
     if (icmp == INVALID_HANDLE_VALUE) return "(no ICMP here)";
@@ -71,5 +106,7 @@ std::string WayOut(uint32_t ipNet) {
                           WideToUtf8(a->Description ? a->Description : L"").c_str(), (unsigned long)a->IfType);
     return Format("interface %lu", (unsigned long)index);
 }
+
+#endif
 
 }  // namespace coop::nat
