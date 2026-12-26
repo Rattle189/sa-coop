@@ -1,6 +1,11 @@
 #include "shared/api/turn-relay/TurnRelay.h"
 
+#ifdef _WIN32
 #include <bcrypt.h>
+#else
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#endif
 #include <ws2tcpip.h>
 
 #include <algorithm>
@@ -34,6 +39,20 @@ void BigBuffers(SOCKET s) {  // a burst of the server's datagrams overflowed the
     setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&size, sizeof(size));
 }
 
+#ifndef _WIN32
+// the Linux build: OpenSSL's digests under the names the callers pass
+#define BCRYPT_MD5_ALGORITHM L"MD5"
+#define BCRYPT_SHA1_ALGORITHM L"SHA1"
+Bytes Digest(LPCWSTR alg, const Bytes* hmacKey, const void* data, size_t len) {
+    const EVP_MD* md = !wcscmp(alg, BCRYPT_MD5_ALGORITHM) ? EVP_md5() : EVP_sha1();
+    Bytes out(EVP_MAX_MD_SIZE);
+    unsigned int size = 0;
+    bool ok = hmacKey ? HMAC(md, hmacKey->data(), (int)hmacKey->size(), (const unsigned char*)data, len, out.data(), &size) != nullptr
+                      : EVP_Digest(data, len, out.data(), &size, md, nullptr) == 1;
+    out.resize(ok ? size : 0);
+    return out;
+}
+#else
 Bytes Digest(LPCWSTR alg, const Bytes* hmacKey, const void* data, size_t len) {
     Bytes out;
     BCRYPT_ALG_HANDLE a = nullptr;
@@ -51,6 +70,7 @@ Bytes Digest(LPCWSTR alg, const Bytes* hmacKey, const void* data, size_t len) {
     if (a) BCryptCloseAlgorithmProvider(a, 0);
     return out;
 }
+#endif
 
 Bytes Attr(uint16_t type, const void* v, size_t n) {
     Bytes a(4 + n + (4 - n % 4) % 4, 0);

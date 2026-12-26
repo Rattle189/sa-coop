@@ -426,6 +426,21 @@ python tools/fsd_check.py      # checks the dependencies between the layers
 python tools/i18n_check.py     # checks that every text of the game has its English one
 ```
 
+### The server on Linux
+
+The server also builds as a Linux program, from the same sources. It needs a C++20 compiler and OpenSSL's headers
+(`libssl-dev` on Debian, Ubuntu and Mint, `openssl-devel` on Fedora, `openssl` on Arch):
+
+```
+tools/build-linux-server.sh           # build/linux/coop-server
+tools/build-linux-server.sh --test    # the same, then 8 test players connect to it on this machine
+```
+
+It takes the options and the `server.ini` of `coop-server.exe` and keeps its data in `server-data` beside itself
+(in `~/.local/share/sa-coop` when it cannot write there). Started by hand it is a dedicated server: the first player
+to join is the host, as with `coop-server.exe`. Windows and Linux players share it. The games still need the mod's
+Windows files; only the server is native.
+
 GitHub Actions builds every push and keeps the archive in the build artifacts. A tag like `v0.2.0` publishes a
 release with `SA-COOP.zip` and the launcher `SA-COOP.exe` attached.
 

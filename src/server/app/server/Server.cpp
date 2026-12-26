@@ -44,7 +44,7 @@ bool Server::Start(const Config& cfg) {
         return false;
     }
     enet_host_compress_with_range_coder(m_host);
-#ifdef _WIN32
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     m_host->mtu = net::kMtu;
 #else
     m_host->mtu = net::kPhoneMtu;  // hosted on a phone

@@ -3,7 +3,11 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#ifdef _WIN32
 #include <winhttp.h>
+#else
+#include <coop_http.h>  // platform/linux: the Linux build's HTTP client
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -543,6 +547,13 @@ std::string FormatEndpoints(const std::vector<Endpoint>& list) {
 }
 
 // ============================================================================ WinHTTP
+#ifndef _WIN32
+HttpResponse HttpRequest(const std::string& method, const std::string& url, const std::string& body,
+                         const std::string& headers, int timeoutMs) {
+    platform::HttpAnswer a = platform::Http(method, url, body, headers, timeoutMs, timeoutMs);
+    return {a.status, std::move(a.body)};
+}
+#else
 struct CrackedUrl {
     std::wstring host, path;
     INTERNET_PORT port = 0;
@@ -606,6 +617,7 @@ HttpResponse HttpRequest(const std::string& method, const std::string& url, cons
     WinHttpCloseHandle(ses);
     return resp;
 }
+#endif
 
 bool SignalPublish(const std::string& baseUrl, const std::string& topic, const std::string& message) {
     auto r = HttpRequest("POST", baseUrl + "/" + topic, message, "Content-Type: text/plain\r\n", 6000);
@@ -712,6 +724,68 @@ void SignalHub::Stop() {
     m_recent.clear();
 }
 
+#ifndef _WIN32
+// The Linux build: the same subscription over platform/linux's client. m_thread is a std::thread, m_request the
+// connection's descriptor (an atomic<int> of the heap, so that Stop() can end a read that waits).
+void SignalSubscriber::Start(const std::string& baseUrl, const std::string& topic,
+                             std::function<void(const std::string&)> onMessage) {
+    Stop();
+    m_url = baseUrl + "/" + topic + "/json";
+    m_cb = std::move(onMessage);
+    m_quit = false;
+    m_request = new std::atomic<int>(-1);
+    m_thread = new std::thread([this] { ThreadProc(this); });
+}
+
+void SignalSubscriber::Stop() {
+    if (!m_thread) return;
+    m_quit = true;
+    auto* sock = (std::atomic<int>*)m_request.load();
+    if (int fd = sock->load(); fd >= 0) shutdown(fd, SHUT_RDWR);  // aborts the read
+    auto* thread = (std::thread*)m_thread;
+    thread->join();
+    delete thread;
+    delete sock;
+    m_thread = nullptr;
+    m_request = nullptr;
+}
+
+unsigned long SignalSubscriber::ThreadProc(void* param) {
+    auto* self = (SignalSubscriber*)param;
+    auto* sock = (std::atomic<int>*)self->m_request.load();
+    std::string lastTime;  // newest event seen: a reconnect asks for what it missed (?since=)
+    bool reachable = true;
+    while (!self->m_quit) {
+        std::string pending;
+        // the stream sends keepalive events every ~45 s; Stop() shuts the connection down to end a read early
+        platform::HttpAnswer a = platform::Http(
+            "GET", self->m_url + (lastTime.empty() ? "" : "?since=" + lastTime), "", "", 8000, 60000, 0,
+            [&](const char* data, size_t size) {
+                pending.append(data, size);
+                size_t nl;
+                while ((nl = pending.find('\n')) != std::string::npos) {
+                    std::string line = pending.substr(0, nl);
+                    pending.erase(0, nl + 1);
+                    size_t t = line.find("\"time\":");
+                    if (t != std::string::npos) lastTime = line.substr(t + 7, line.find_first_not_of("0123456789", t + 7) - t - 7);
+                    std::string text;
+                    if (MessageText(line, text) && self->m_cb) self->m_cb(text);
+                }
+                return !self->m_quit.load();
+            },
+            sock);
+        bool ok = a.status != 0;
+        // the channel down (or blocked in the host's network): friends behind a NAT never get their way in by the code
+        if (ok != reachable && !self->m_quit) {
+            reachable = ok;
+            if (ok) LOGI("Signalling server %s is reachable again", self->m_url.c_str());
+            else LOGW("No connection to signalling server %s", self->m_url.c_str());
+        }
+        for (int i = 0; i < 30 && !self->m_quit; ++i) Sleep(100);
+    }
+    return 0;
+}
+#else
 void SignalSubscriber::Start(const std::string& baseUrl, const std::string& topic,
                              std::function<void(const std::string&)> onMessage) {
     Stop();
@@ -788,5 +862,6 @@ unsigned long __stdcall SignalSubscriber::ThreadProc(void* param) {
     }
     return 0;
 }
+#endif
 
 }  // namespace coop::nat
