@@ -16,7 +16,9 @@ namespace coop::lobby {
 
 // 2 since 09.12.2026: the id comes from the host's key and the end of a game carries the host's proof (the security
 // check of 09.12: anybody could take a listed game's id with a key of its own, or end it). Format 1 is not read.
-constexpr const char* kTopic = "sacoop-lobby-2";
+// This fork lists its games in a channel of its own ("x8": the 8-player builds, protocol 1000 and up). In the original
+// mod's list they would stand as games nobody there can join, and its players' games as ones nobody here can.
+constexpr const char* kTopic = "sacoop-x8-lobby-2";
 // The servers count a visitor's messages a day (ntfy.sh takes 250 and answers 429 after), and the invite code's signalling
 // goes through the same servers from the same address: a repeat every 150 s is ten hours of hosting there.
 constexpr int kAnnounceEverySec = 150;  // the host repeats its game this often
