@@ -283,7 +283,7 @@ versions of the mod do not connect to each other.
 
 The host presses F9, opens the "Host a game" tab, picks a save and clicks "Start the server". If the host is
 already in the game, the server is created from the current game. Beside the password the host chooses how many will
-play: 2, 3 or 4. The "Friendly fire" checkbox above the button lets the players hurt each other. A couple of seconds
+play: 2 to 8. The "Friendly fire" checkbox above the button lets the players hurt each other. A couple of seconds
 later the window shows a code like `XXXXX-XXXXX-XXXXX-XXXXX`, which the host sends to the friends. The code contains the host's
 external IP address, so only send it to the people you play with.
 
@@ -443,7 +443,7 @@ src/
 │   ├── features/  story and cutscenes, progress, garages, voice, weather and more
 │   ├── entities/  session, player, vehicle, ped, mission, profile
 │   └── shared/    engine wrappers, network, drawing and input, config
-├── server/        coop-server.exe, the server for 2 to 4 players
+├── server/        coop-server.exe, the server for 2 to 8 players
 ├── loader/        vorbisFile.dll, the ASI loader for a clean game
 ├── launcher/      SA-COOP.exe, the launcher: installs and updates the mod, starts the game, lists open games
 └── common/        protocol, network, log and utilities for all four

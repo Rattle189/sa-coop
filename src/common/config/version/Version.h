@@ -8,7 +8,9 @@
 
 namespace coop {
 // Bumped on any incompatible change of the network protocol.
-constexpr uint32_t kProtocolVersion = 68;  // 68: the key exchange and the sealing of the game (api/net/Kex.h)
+// 68: the key exchange and the sealing of the game (api/net/Kex.h). 1069: this fork, up to 8 players (proto::kMaxPlayers);
+// its numbers start at 1000 so that they never meet the original mod's.
+constexpr uint32_t kProtocolVersion = 1069;
 constexpr uint16_t kDefaultPort = 7788;
 // Size of gta_sa.exe 1.0 US (HOODLUM) — the only supported executable.
 constexpr uint32_t kSupportedExeSize = 14383616;
