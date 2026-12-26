@@ -301,9 +301,13 @@ bool Working() { return g_working; }
 
 namespace {
 bool g_autoHeld = false;  // HoldAuto
+// This fork (8 players, protocol 1069) has no releases of its own, and release::kRepo is the original mod's: its archive
+// would put the four-player files back over this build. Nothing is compared, downloaded or installed while this is true.
+constexpr bool kUpdatesOff = true;
 }  // namespace
 
 void Tick() {
+    if (kUpdatesOff) return;
     const std::wstring& dir = game::CurrentDir();
     if (dir != g_comparedDir) g_compared.clear(), g_comparedDir = dir;
     if (g_working || release::Status() != release::State::Ready || !release::Latest()) return;
@@ -325,6 +329,10 @@ void Run(bool verify) {
     const std::wstring& dir = game::CurrentDir();
     const release::Release* latest = release::Latest();
     if (g_working || dir.empty()) return;
+    if (kUpdatesOff) {  // silent, as for a build newer than the release below: the mod's files are copied by hand
+        LOGI("Update: off in this build (8 players): nothing downloaded or installed");
+        return;
+    }
     if (!latest) return Fail(TR(L"Нет связи с GitHub.", L"No connection to GitHub."));
     if (game::Running(dir)) return Fail(TR(L"Закройте игру и сервер, потом обновите мод.",
                                            L"Close the game and the server, then update the mod."));
